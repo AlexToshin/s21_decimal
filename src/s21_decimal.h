@@ -3,6 +3,10 @@
 
 #include <stdint.h>
 
+#include <float.h>
+#include <limits.h>
+#include <math.h>
+#include <stddef.h>
 
 typedef struct {
   int bits[4];

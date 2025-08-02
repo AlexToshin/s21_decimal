@@ -14,13 +14,13 @@ else
 	GCOV_CMD = gcov
 endif
 
-SOURCES = s21_decimal.c
+SOURCES = s21_utils.c
 OBJECTS = $(SOURCES:.c=.o)
 
 TEST_SOURCES = test_s21_decimal.c
 TEST_OBJECTS = $(TEST_SOURCES:.c=.o)
 
-LIBRARY = s21_decimal.a
+LIBRARY = s21_utils.a
 TEST_EXEC = s21_test
 TEST_EXEC_GCOV = $(TEST_EXEC)_gcov
 
@@ -44,7 +44,7 @@ $(TEST_EXEC_GCOV): $(SOURCES) $(TEST_SOURCES)
 	$(CC) $(CFLAGS) $(GCOV_FLAGS) $^ -o $@ $(TEST_FLAGS)
 
 clang:
-	cp ../../materials/linters/.clang-format .
+	cp ../materials/linters/.clang-format .
 	clang-format -n *.c *.h
 	rm ./.clang-format
 
