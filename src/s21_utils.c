@@ -3,6 +3,9 @@
 
 static const unsigned int kSignMask = 0x80000000u;
 static const unsigned int kScaleMask = 0x00FF0000u;
+static const long double kMaxDecimal =
+    7.9228162514264337593543950335e28L;
+
 
 static long double pow10_ld(int exponent) {
   long double result = 1.0L;
@@ -152,20 +155,40 @@ int s21_mul_by_ten(s21_decimal *value) {
 }
 
 void s21_normalize(s21_decimal *value_1, s21_decimal *value_2) {
-  if (value_1 == NULL || value_2 == NULL) return;
-  int scale1 = get_scale(value_1);
-  int scale2 = get_scale(value_2);
-  while (scale1 < scale2) {
-    s21_decimal tmp = *value_1;
-    if (s21_mul_by_ten(&tmp) != 0) break;
-    *value_1 = tmp;
-    set_scale(value_1, ++scale1);
-  }
-  while (scale2 < scale1) {
-    s21_decimal tmp = *value_2;
-    if (s21_mul_by_ten(&tmp) != 0) break;
-    *value_2 = tmp;
-    set_scale(value_2, ++scale2);
+  if (!value_1 || !value_2) return;
+  
+  int s1 = get_scale(value_1);
+  int s2 = get_scale(value_2);
+  if (s1 == s2) return;
+  
+  if (s1 < s2) {
+    int diff = s2 - s1;
+    int i = 0;
+    while (i < diff) {
+      s21_decimal tmp = *value_1;
+      if (s21_mul_by_ten(&tmp) != 0) {
+        diff = i; 
+      } else {
+        *value_1 = tmp;
+        s1++;
+        i++;
+      }
+    }
+    set_scale(value_1, s1);
+  } else {
+    int diff = s1 - s2;
+    int i = 0;
+    while (i < diff) {
+      s21_decimal tmp = *value_2;
+      if (s21_mul_by_ten(&tmp) != 0) {
+        diff = i;
+      } else {
+        *value_2 = tmp;
+        s2++;
+        i++;
+      }
+    }
+    set_scale(value_2, s2);
   }
 }
 
@@ -320,3 +343,215 @@ int s21_from_decimal_to_float(s21_decimal src, float *dst) {
   }
   return result;
 }
+
+int s21_from_float_to_decimal(float src, s21_decimal *dst) {
+  int status = 1;
+  if (dst) {
+    set_decimal_null(dst);
+    long double x = src;
+    int sign = 0;
+    if (isnan(x) || isinf(x) || fabsl(x) > kMaxDecimal) {
+      // overflow / invalid
+    } else if (fabsl(x) > 0.0L && fabsl(x) < 1e-28L) {
+      // underflow to zero
+    } else {
+      if (x < 0.0L) {
+        sign = 1;
+        x = -x;
+      }
+      int scale = 0;
+      long double frac = x - floorl(x);
+      while (frac > 0.0L && scale < 7) {
+        x *= 10.0L;
+        scale++;
+        frac = x - floorl(x);
+      }
+      x = roundl(x);
+      unsigned long long lo = (unsigned long long)fmodl(x, 4294967296.0L);
+      unsigned long long mid = (unsigned long long)fmodl(x / 4294967296.0L, 4294967296.0L);
+      unsigned long long hi = (unsigned long long)floorl(x / (4294967296.0L * 4294967296.0L));
+      dst->bits[0] = (unsigned int)lo;
+      dst->bits[1] = (unsigned int)mid;
+      dst->bits[2] = (unsigned int)hi;
+      dst->bits[3] = 0;
+      set_scale(dst, scale);
+      set_sign(dst, sign);
+      status = 0;
+    }
+  }
+  return status;
+}
+
+static unsigned int divide_by_10_u96(unsigned int *w2, unsigned int *w1,
+                                     unsigned int *w0) {
+  unsigned long long remainder = 0ULL;
+  unsigned long long cur = (remainder << 32) | (unsigned long long)(*w2);
+  unsigned long long q2 = cur / 10ULL;
+  remainder = cur % 10ULL;
+  cur = (remainder << 32) | (unsigned long long)(*w1);
+  unsigned long long q1 = cur / 10ULL;
+  remainder = cur % 10ULL;
+  cur = (remainder << 32) | (unsigned long long)(*w0);
+  unsigned long long q0 = cur / 10ULL;
+  remainder = cur % 10ULL;
+  *w2 = (unsigned int)q2;
+  *w1 = (unsigned int)q1;
+  *w0 = (unsigned int)q0;
+  return remainder;
+}
+
+static int add_one_u96(unsigned int *w2, unsigned int *w1, unsigned int *w0) {
+  unsigned long long sum = (unsigned long long)(*w0) + 1ULL;
+  *w0 = (unsigned int)sum;
+  unsigned long long carry = sum >> 32;
+  if (carry) {
+    sum = (unsigned long long)(*w1) + carry;
+    *w1 = (unsigned int)sum;
+    carry = sum >> 32;
+    if (carry) {
+      sum = (unsigned long long)(*w2) + carry;
+      *w2 = (unsigned int)sum;
+      carry = sum >> 32;
+    }
+  }
+  return carry;
+}
+
+static void s21_add_one(s21_decimal *result) {
+  unsigned int w0 = (unsigned int)result->bits[0];
+  unsigned int w1 = (unsigned int)result->bits[1];
+  unsigned int w2 = (unsigned int)result->bits[2];
+  (void)add_one_u96(&w2, &w1, &w0);
+  result->bits[0] = (int)w0;
+  result->bits[1] = (int)w1;
+  result->bits[2] = (int)w2;
+}
+
+static int s21_drop_last_digits(s21_decimal *value, int digits_to_remove) {
+  int status = 1;
+  if (value != NULL && digits_to_remove >= 0) {
+    int scale = get_scale(value);
+    if (digits_to_remove <= scale) {
+      unsigned int w0 = value->bits[0];
+      unsigned int w1 = value->bits[1];
+      unsigned int w2 = value->bits[2];
+      for (int i = 0; i < digits_to_remove; i++) {
+        (void)divide_by_10_u96(&w2, &w1, &w0);
+      }
+      value->bits[0] = (int)w0;
+      value->bits[1] = (int)w1;
+      value->bits[2] = (int)w2;
+      set_scale(value, scale - digits_to_remove);
+      status = 0;
+    }
+  }
+  return status;
+}
+
+static void floor_truncate(const s21_decimal *value, s21_decimal *result,
+                           int scale) {
+  unsigned int w0 = (unsigned int)value->bits[0];
+  unsigned int w1 = (unsigned int)value->bits[1];
+  unsigned int w2 = (unsigned int)value->bits[2];
+  int had_fraction = 0;
+  for (int i = 0; i < scale; i++) {
+    unsigned int rem = divide_by_10_u96(&w2, &w1, &w0);
+    if (rem != 0) had_fraction = 1;
+  }
+  int sign = get_sign(value);
+  if (sign && had_fraction) {
+    // floor to -int
+    (void)add_one_u96(&w2, &w1, &w0);
+  }
+  result->bits[0] = (int)w0;
+  result->bits[1] = (int)w1;
+  result->bits[2] = (int)w2;
+  set_scale(result, 0);
+  set_sign(result, sign);
+}
+
+static unsigned int get_first_fraction_digit(const s21_decimal *value) {
+  unsigned int digit = 0u;
+  int scale = get_scale(value);
+  if (scale > 0) {
+    unsigned int w0 = (unsigned int)value->bits[0];
+    unsigned int w1 = (unsigned int)value->bits[1];
+    unsigned int w2 = (unsigned int)value->bits[2];
+    for (int i = 0; i < scale - 1; i++) {
+      (void)divide_by_10_u96(&w2, &w1, &w0);
+    }
+    digit = divide_by_10_u96(&w2, &w1, &w0);
+  }
+  return digit;
+}
+
+int s21_floor(s21_decimal value, s21_decimal *result) {
+  int status = 1;
+  if (result) {
+    set_decimal_null(result);
+    int scale = get_scale(&value);
+    if (scale > 0) {
+      floor_truncate(&value, result, scale);
+    } else {
+      *result = value;
+      set_scale(result, 0);
+      set_sign(result, get_sign(&value));
+    }
+    status = 0;
+  }
+  return status;
+}
+
+int s21_round(s21_decimal value, s21_decimal *result) {
+  int status = 1;
+  if (result) {
+    set_decimal_null(result);
+    int scale = get_scale(&value);
+    int sign = get_sign(&value);
+    if (scale > 0) {
+      unsigned int first_frac = get_first_fraction_digit(&value);
+      s21_decimal tmp = value;
+      s21_drop_last_digits(&tmp, scale);
+      *result = tmp;
+      if (first_frac >= 5) {
+        s21_add_one(result);
+      }
+    } else {
+      *result = value;
+    }
+    set_scale(result, 0);
+    set_sign(result, sign);
+    status = 0;
+  }
+  return status;
+}
+
+
+int s21_truncate(s21_decimal value, s21_decimal *result) {
+  int status = 1;
+  if (result) {
+    set_decimal_null(result);
+    int scale = get_scale(&value);
+    int sign = get_sign(&value);
+    s21_decimal tmp = value;
+    (void)s21_drop_last_digits(&tmp, scale);
+    *result = tmp;
+    set_scale(result, 0);
+    set_sign(result, sign);
+    status = 0;
+  }
+  return status;
+}
+
+int s21_negate(s21_decimal value, s21_decimal *result) {
+  int status = 1;
+  if (result) {
+    set_decimal_null(result);
+    *result = value;
+    int sign = get_sign(&value);
+    set_sign(result, !sign);
+    status = 0;
+  }
+  return status;
+}
+
