@@ -74,7 +74,7 @@ gcov_report: $(TEST_EXEC_GCOV)
 		fi; \
 	done
 	$(GCOV_CMD) $(SOURCES)
-	lcov -t "s21_decimal" -o s21_decimal.info -c -d .
+	lcov -t "s21_decimal" -o s21_decimal.info -c -d . --exclude '/usr/*'
 	genhtml -o report s21_decimal.info
 	@echo "========================================"
 	@echo "Отчет о покрытии успешно сгенерирован!"

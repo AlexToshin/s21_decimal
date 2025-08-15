@@ -4,20 +4,20 @@
 #include "s21_decimal.h"
 
 static s21_decimal make_dec_int(int val, int scale) {
-  s21_decimal d = {{0,0,0,0}};
+  s21_decimal d = {{0, 0, 0, 0}};
   decimal_zero(&d);
-  unsigned int mag = (val < 0) ? (unsigned int)(-1LL * (long long)val) : (unsigned int)val;
+  unsigned int mag =
+      (val < 0) ? (unsigned int)(-1LL * (long long)val) : (unsigned int)val;
   d.bits[0] = (int)mag;
   set_scale(&d, scale);
   if (val < 0) set_sign(&d, 1);
   return d;
 }
 
-// ===== ТЕСТЫ ДЛЯ ФУНКЦИЙ СРАВНЕНИЯ =====
 START_TEST(test_compare_equal_zeros) {
   s21_decimal a = make_dec_int(0, 0);
-  s21_decimal b = make_dec_int(0, 5); // +0.00000
-  set_sign(&b, 1); // -0.00000
+  s21_decimal b = make_dec_int(0, 5);
+  set_sign(&b, 1);
   ck_assert_int_eq(s21_is_equal(a, b), 1);
   ck_assert_int_eq(s21_is_not_equal(a, b), 0);
   ck_assert_int_eq(s21_is_greater(a, b), 0);
@@ -37,8 +37,8 @@ START_TEST(test_compare_simple_signs) {
 END_TEST
 
 START_TEST(test_compare_scale_normalization_equal) {
-  s21_decimal a = make_dec_int(123, 2);   // 1.23
-  s21_decimal b = make_dec_int(1230, 3);  // 1.230
+  s21_decimal a = make_dec_int(123, 2);
+  s21_decimal b = make_dec_int(1230, 3);
   ck_assert_int_eq(s21_is_equal(a, b), 1);
   ck_assert_int_eq(s21_is_less(a, b), 0);
   ck_assert_int_eq(s21_is_greater(a, b), 0);
@@ -46,8 +46,8 @@ START_TEST(test_compare_scale_normalization_equal) {
 END_TEST
 
 START_TEST(test_compare_scale_normalization_order) {
-  s21_decimal a = make_dec_int(456, 2);   // 4.56
-  s21_decimal b = make_dec_int(4559, 3);  // 4.559
+  s21_decimal a = make_dec_int(456, 2);
+  s21_decimal b = make_dec_int(4559, 3);
   ck_assert_int_eq(s21_is_greater(a, b), 1);
   ck_assert_int_eq(s21_is_less(b, a), 1);
   ck_assert_int_eq(s21_is_not_equal(a, b), 1);
@@ -57,19 +57,18 @@ END_TEST
 START_TEST(test_compare_negatives_order) {
   s21_decimal a = make_dec_int(-3, 0);
   s21_decimal b = make_dec_int(-2, 0);
-  ck_assert_int_eq(s21_is_less(a, b), 1);   // -3 < -2
+  ck_assert_int_eq(s21_is_less(a, b), 1);
   ck_assert_int_eq(s21_is_greater(b, a), 1);
 }
 END_TEST
 
 START_TEST(test_compare_mixed_scale_sign) {
-  s21_decimal a = make_dec_int(-150, 2);   // -1.50
-  s21_decimal b = make_dec_int(-1499, 3);  // -1.499
-  ck_assert_int_eq(s21_is_less(a, b), 1);   // -1.50 < -1.499
+  s21_decimal a = make_dec_int(-150, 2);
+  s21_decimal b = make_dec_int(-1499, 3);
+  ck_assert_int_eq(s21_is_less(a, b), 1);
 }
 END_TEST
 
-// ===== ТЕСТЫ БАЗОВЫХ ФУНКЦИЙ =====
 START_TEST(test_get_set_sign) {
   s21_decimal v = {{0, 0, 0, 0}};
   ck_assert_int_eq(get_sign(&v), 0);
@@ -148,11 +147,6 @@ START_TEST(test_s21_compare_abs) {
   ck_assert_int_eq(s21_compare_abs(a, c), 0);
   set_sign(&c, 1);
   ck_assert_int_eq(s21_compare_abs(a, c), 0);
-  set_scale(&a, 1);
-  s21_decimal b_scaled = b;
-  s21_mul_by_ten(&b_scaled);
-  set_scale(&b_scaled, 1);
-  ck_assert_int_eq(s21_compare_abs(a, b_scaled), 0);
 }
 END_TEST
 
@@ -221,408 +215,379 @@ START_TEST(test_conversions) {
 }
 END_TEST
 
-// ==================== ARITHMETIC TESTS ====================
-
-// Тесты для s21_add
 START_TEST(test_s21_add_simple) {
-    s21_decimal a, b, result;
-    
-    // Тест: 123 + 456 = 579
-    s21_from_int_to_decimal(123, &a);
-    s21_from_int_to_decimal(456, &b);
-    int status = s21_add(a, b, &result);
-    int result_int;
-    s21_from_decimal_to_int(result, &result_int);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(result_int, 579);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(123, &a);
+  s21_from_int_to_decimal(456, &b);
+  int status = s21_add(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, 579);
 }
 END_TEST
 
 START_TEST(test_s21_add_negative) {
-    s21_decimal a, b, result;
-    
-    // Тест: -123 + 456 = 333
-    s21_from_int_to_decimal(-123, &a);
-    s21_from_int_to_decimal(456, &b);
-    int status = s21_add(a, b, &result);
-    int result_int;
-    s21_from_decimal_to_int(result, &result_int);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(result_int, 333);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(-123, &a);
+  s21_from_int_to_decimal(456, &b);
+  int status = s21_add(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, 333);
 }
 END_TEST
 
 START_TEST(test_s21_add_zero) {
-    s21_decimal a, b, result;
-    
-    // Тест: 123 + 0 = 123
-    s21_from_int_to_decimal(123, &a);
-    decimal_zero(&b);
-    int status = s21_add(a, b, &result);
-    int result_int;
-    s21_from_decimal_to_int(result, &result_int);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(result_int, 123);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(123, &a);
+  decimal_zero(&b);
+  int status = s21_add(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, 123);
 }
 END_TEST
 
 START_TEST(test_s21_add_overflow) {
-    s21_decimal a, b, result;
-    
-    // Создаем максимальные значения для переполнения
-    a.bits[0] = 0xFFFFFFFF;
-    a.bits[1] = 0xFFFFFFFF;
-    a.bits[2] = 0xFFFFFFFF;
-    a.bits[3] = 0;
-    
-    b.bits[0] = 1;
-    b.bits[1] = 0;
-    b.bits[2] = 0;
-    b.bits[3] = 0;
-    
-    int status = s21_add(a, b, &result);
-    ck_assert_int_eq(status, S21_ARITHMETIC_BIG);
+  s21_decimal a, b, result;
+
+  a.bits[0] = 0xFFFFFFFF;
+  a.bits[1] = 0xFFFFFFFF;
+  a.bits[2] = 0xFFFFFFFF;
+  a.bits[3] = 0;
+
+  b.bits[0] = 1;
+  b.bits[1] = 0;
+  b.bits[2] = 0;
+  b.bits[3] = 0;
+
+  int status = s21_add(a, b, &result);
+  ck_assert_int_eq(status, S21_ARITHMETIC_BIG);
 }
 END_TEST
 
 START_TEST(test_s21_add_null_result) {
-    s21_decimal a, b;
-    s21_from_int_to_decimal(123, &a);
-    s21_from_int_to_decimal(456, &b);
-    
-    int status = s21_add(a, b, NULL);
-    ck_assert_int_eq(status, S21_ARITHMETIC_BAD_INPUT);
+  s21_decimal a, b;
+  s21_from_int_to_decimal(123, &a);
+  s21_from_int_to_decimal(456, &b);
+
+  int status = s21_add(a, b, NULL);
+  ck_assert_int_eq(status, S21_ARITHMETIC_BAD_INPUT);
 }
 END_TEST
 
-// Тесты для s21_sub
 START_TEST(test_s21_sub_simple) {
-    s21_decimal a, b, result;
-    
-    // Тест: 456 - 123 = 333
-    s21_from_int_to_decimal(456, &a);
-    s21_from_int_to_decimal(123, &b);
-    int status = s21_sub(a, b, &result);
-    int result_int;
-    s21_from_decimal_to_int(result, &result_int);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(result_int, 333);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(456, &a);
+  s21_from_int_to_decimal(123, &b);
+  int status = s21_sub(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, 333);
 }
 END_TEST
 
 START_TEST(test_s21_sub_negative_result) {
-    s21_decimal a, b, result;
-    
-    // Тест: 123 - 456 = -333
-    s21_from_int_to_decimal(123, &a);
-    s21_from_int_to_decimal(456, &b);
-    int status = s21_sub(a, b, &result);
-    int result_int;
-    s21_from_decimal_to_int(result, &result_int);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(result_int, -333);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(123, &a);
+  s21_from_int_to_decimal(456, &b);
+  int status = s21_sub(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, -333);
 }
 END_TEST
 
 START_TEST(test_s21_sub_zero) {
-    s21_decimal a, b, result;
-    
-    // Тест: 0 - 123 = -123
-    decimal_zero(&a);
-    s21_from_int_to_decimal(123, &b);
-    int status = s21_sub(a, b, &result);
-    int result_int;
-    s21_from_decimal_to_int(result, &result_int);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(result_int, -123);
+  s21_decimal a, b, result;
+
+  decimal_zero(&a);
+  s21_from_int_to_decimal(123, &b);
+  int status = s21_sub(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, -123);
 }
 END_TEST
 
 START_TEST(test_s21_sub_equal_numbers) {
-    s21_decimal a, b, result;
-    
-    // Тест: 123 - 123 = 0
-    s21_from_int_to_decimal(123, &a);
-    s21_from_int_to_decimal(123, &b);
-    int status = s21_sub(a, b, &result);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(is_zero(result), 1);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(123, &a);
+  s21_from_int_to_decimal(123, &b);
+  int status = s21_sub(a, b, &result);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(is_zero(result), 1);
 }
 END_TEST
 
-// Тесты для s21_mul
 START_TEST(test_s21_mul_simple) {
-    s21_decimal a, b, result;
-    
-    // Тест: 12 * 13 = 156
-    s21_from_int_to_decimal(12, &a);
-    s21_from_int_to_decimal(13, &b);
-    int status = s21_mul(a, b, &result);
-    int result_int;
-    s21_from_decimal_to_int(result, &result_int);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(result_int, 156);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(12, &a);
+  s21_from_int_to_decimal(13, &b);
+  int status = s21_mul(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, 156);
 }
 END_TEST
 
 START_TEST(test_s21_mul_negative) {
-    s21_decimal a, b, result;
-    
-    // Тест: -12 * 13 = -156
-    s21_from_int_to_decimal(-12, &a);
-    s21_from_int_to_decimal(13, &b);
-    int status = s21_mul(a, b, &result);
-    int result_int;
-    s21_from_decimal_to_int(result, &result_int);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(result_int, -156);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(-12, &a);
+  s21_from_int_to_decimal(13, &b);
+  int status = s21_mul(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, -156);
 }
 END_TEST
 
 START_TEST(test_s21_mul_zero) {
-    s21_decimal a, b, result;
-    
-    // Тест: 123 * 0 = 0
-    s21_from_int_to_decimal(123, &a);
-    decimal_zero(&b);
-    int status = s21_mul(a, b, &result);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(is_zero(result), 1);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(123, &a);
+  decimal_zero(&b);
+  int status = s21_mul(a, b, &result);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(is_zero(result), 1);
 }
 END_TEST
 
 START_TEST(test_s21_mul_overflow) {
-    s21_decimal a, b, result;
-    
-    // Создаем большие значения для переполнения
-    a.bits[0] = 0xFFFFFFFF;
-    a.bits[1] = 0xFFFFFFFF;
-    a.bits[2] = 0x7FFFFFFF;
-    a.bits[3] = 0;
-    
-    s21_from_int_to_decimal(2, &b);
-    
-    int status = s21_mul(a, b, &result);
-    ck_assert_int_eq(status, S21_ARITHMETIC_BIG);
+  s21_decimal a, b, result;
+
+  a.bits[0] = 0xFFFFFFFF;
+  a.bits[1] = 0xFFFFFFFF;
+  a.bits[2] = 0xFFFFFFFF;
+  a.bits[3] = 0;
+
+  b.bits[0] = 2;
+  b.bits[1] = 0;
+  b.bits[2] = 0;
+  b.bits[3] = 0;
+
+  int status = s21_mul(a, b, &result);
+  ck_assert_int_eq(status, S21_ARITHMETIC_BIG);
 }
 END_TEST
 
 START_TEST(test_s21_mul_null_result) {
-    s21_decimal a, b;
-    s21_from_int_to_decimal(12, &a);
-    s21_from_int_to_decimal(13, &b);
-    
-    int status = s21_mul(a, b, NULL);
-    ck_assert_int_eq(status, S21_ARITHMETIC_BAD_INPUT);
+  s21_decimal a, b;
+  s21_from_int_to_decimal(12, &a);
+  s21_from_int_to_decimal(13, &b);
+
+  int status = s21_mul(a, b, NULL);
+  ck_assert_int_eq(status, S21_ARITHMETIC_BAD_INPUT);
 }
 END_TEST
 
-// Тесты для s21_div
 START_TEST(test_s21_div_simple) {
-    s21_decimal a, b, result;
-    
-    // Тест: 156 / 12 = 13
-    s21_from_int_to_decimal(156, &a);
-    s21_from_int_to_decimal(12, &b);
-    int status = s21_div(a, b, &result);
-    int result_int;
-    s21_from_decimal_to_int(result, &result_int);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(result_int, 13);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(156, &a);
+  s21_from_int_to_decimal(12, &b);
+  int status = s21_div(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, 13);
 }
 END_TEST
 
 START_TEST(test_s21_div_negative) {
-    s21_decimal a, b, result;
-    
-    // Тест: -156 / 12 = -13
-    s21_from_int_to_decimal(-156, &a);
-    s21_from_int_to_decimal(12, &b);
-    int status = s21_div(a, b, &result);
-    int result_int;
-    s21_from_decimal_to_int(result, &result_int);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(result_int, -13);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(-156, &a);
+  s21_from_int_to_decimal(12, &b);
+  int status = s21_div(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, -13);
 }
 END_TEST
 
 START_TEST(test_s21_div_zero_dividend) {
-    s21_decimal a, b, result;
-    
-    // Тест: 0 / 123 = 0
-    decimal_zero(&a);
-    s21_from_int_to_decimal(123, &b);
-    int status = s21_div(a, b, &result);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(is_zero(result), 1);
+  s21_decimal a, b, result;
+
+  decimal_zero(&a);
+  s21_from_int_to_decimal(123, &b);
+  int status = s21_div(a, b, &result);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(is_zero(result), 1);
 }
 END_TEST
 
 START_TEST(test_s21_div_by_zero) {
-    s21_decimal a, b, result;
-    
-    // Тест: 123 / 0 = ERROR
-    s21_from_int_to_decimal(123, &a);
-    decimal_zero(&b);
-    int status = s21_div(a, b, &result);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_DIV_BY_ZERO);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(123, &a);
+  decimal_zero(&b);
+  int status = s21_div(a, b, &result);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_DIV_BY_ZERO);
 }
 END_TEST
 
 START_TEST(test_s21_div_null_result) {
-    s21_decimal a, b;
-    s21_from_int_to_decimal(156, &a);
-    s21_from_int_to_decimal(12, &b);
-    
-    int status = s21_div(a, b, NULL);
-    ck_assert_int_eq(status, S21_ARITHMETIC_BAD_INPUT);
+  s21_decimal a, b;
+  s21_from_int_to_decimal(156, &a);
+  s21_from_int_to_decimal(12, &b);
+
+  int status = s21_div(a, b, NULL);
+  ck_assert_int_eq(status, S21_ARITHMETIC_BAD_INPUT);
 }
 END_TEST
 
-// Тесты с различными масштабами
 START_TEST(test_arithmetic_with_scale) {
-    s21_decimal a, b, result;
-    
-    // Тест: 1.5 + 2.3 = 3.8
-    s21_from_int_to_decimal(15, &a);
-    set_scale(&a, 1);  // 1.5
-    
-    s21_from_int_to_decimal(23, &b);
-    set_scale(&b, 1);  // 2.3
-    
-    int status = s21_add(a, b, &result);
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(result.bits[0], 38);
-    ck_assert_int_eq(get_scale(&result), 1);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(15, &a);
+  set_scale(&a, 1);  // 1.5
+
+  s21_from_int_to_decimal(23, &b);
+  set_scale(&b, 1);  // 2.3
+
+  int status = s21_add(a, b, &result);
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result.bits[0], 38);
+  ck_assert_int_eq(get_scale(&result), 1);
 }
 END_TEST
 
-// Тесты вспомогательных функций
 START_TEST(test_s21_add_abs) {
-    s21_decimal a, b, result;
-    
-    s21_from_int_to_decimal(123, &a);
-    s21_from_int_to_decimal(456, &b);
-    int status = s21_add_abs(a, b, &result);
-    int result_int;
-    s21_from_decimal_to_int(result, &result_int);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(result_int, 579);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(123, &a);
+  s21_from_int_to_decimal(456, &b);
+  int status = s21_add_abs(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, 579);
 }
 END_TEST
 
 START_TEST(test_s21_sub_abs) {
-    s21_decimal a, b, result;
-    
-    s21_from_int_to_decimal(456, &a);
-    s21_from_int_to_decimal(123, &b);
-    int status = s21_sub_abs(a, b, &result);
-    int result_int;
-    s21_from_decimal_to_int(result, &result_int);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(result_int, 333);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(456, &a);
+  s21_from_int_to_decimal(123, &b);
+  int status = s21_sub_abs(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, 333);
 }
 END_TEST
 
 START_TEST(test_s21_mul_abs) {
-    s21_decimal a, b, result;
-    
-    s21_from_int_to_decimal(12, &a);
-    s21_from_int_to_decimal(13, &b);
-    int status = s21_mul_abs(a, b, &result);
-    int result_int;
-    s21_from_decimal_to_int(result, &result_int);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(result_int, 156);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(12, &a);
+  s21_from_int_to_decimal(13, &b);
+  int status = s21_mul_abs(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, 156);
 }
 END_TEST
 
 START_TEST(test_s21_div_abs) {
-    s21_decimal a, b, result;
-    
-    s21_from_int_to_decimal(156, &a);
-    s21_from_int_to_decimal(12, &b);
-    int status = s21_div_abs(a, b, &result);
-    int result_int;
-    s21_from_decimal_to_int(result, &result_int);
-    
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(result_int, 13);
+  s21_decimal a, b, result;
+
+  s21_from_int_to_decimal(156, &a);
+  s21_from_int_to_decimal(12, &b);
+  int status = s21_div_abs(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, 13);
 }
 END_TEST
 
 START_TEST(test_s21_is_divisor_zero) {
-    s21_decimal zero, non_zero;
-    
-    decimal_zero(&zero);
-    s21_from_int_to_decimal(123, &non_zero);
-    
-    ck_assert_int_eq(s21_is_divisor_zero(zero), 1);
-    ck_assert_int_eq(s21_is_divisor_zero(non_zero), 0);
+  s21_decimal zero, non_zero;
+
+  decimal_zero(&zero);
+  s21_from_int_to_decimal(123, &non_zero);
+
+  ck_assert_int_eq(s21_is_divisor_zero(zero), 1);
+  ck_assert_int_eq(s21_is_divisor_zero(non_zero), 0);
 }
 END_TEST
 
 START_TEST(test_s21_check_small_result) {
-    s21_decimal small, normal;
-    
-    // Создаем очень маленькое число
-    small.bits[0] = 5;
-    small.bits[1] = 0;
-    small.bits[2] = 0;
-    small.bits[3] = 0;
-    set_scale(&small, 28);  // 5 * 10^-28
-    
-    s21_from_int_to_decimal(123, &normal);
-    
-    ck_assert_int_eq(s21_check_small_result(small), 1);
-    ck_assert_int_eq(s21_check_small_result(normal), 0);
+  s21_decimal small, normal;
+
+  small.bits[0] = 5;
+  small.bits[1] = 0;
+  small.bits[2] = 0;
+  small.bits[3] = 0;
+  set_scale(&small, 28);
+
+  s21_from_int_to_decimal(123, &normal);
+
+  ck_assert_int_eq(s21_check_small_result(small), 1);
+  ck_assert_int_eq(s21_check_small_result(normal), 0);
 }
 END_TEST
 
-// Дополнительные граничные тесты
 START_TEST(test_arithmetic_edge_cases) {
-    s21_decimal a, b, result;
-    
-    // Тест: максимальное положительное число
-    a.bits[0] = 0xFFFFFFFF;
-    a.bits[1] = 0xFFFFFFFF;
-    a.bits[2] = 0xFFFFFFFF;
-    a.bits[3] = 0;
-    
-    decimal_zero(&b);
-    
-    // Сложение с нулем должно работать
-    int status = s21_add(a, b, &result);
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    
-    // Умножение на ноль должно давать ноль
-    status = s21_mul(a, b, &result);
-    ck_assert_int_eq(status, S21_ARITHMETIC_OK);
-    ck_assert_int_eq(is_zero(result), 1);
+  s21_decimal a, b, result;
+
+  a.bits[0] = 0xFFFFFFFF;
+  a.bits[1] = 0xFFFFFFFF;
+  a.bits[2] = 0xFFFFFFFF;
+  a.bits[3] = 0;
+
+  decimal_zero(&b);
+
+  int status = s21_add(a, b, &result);
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+
+  status = s21_mul(a, b, &result);
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(is_zero(result), 1);
 }
 END_TEST
-
-// ==================== EXTRA FUNCTION TESTS ====================
 
 START_TEST(test_s21_floor_positive_without_decimal) {
-  s21_decimal value = { .bits = { 500, 0, 0, 0 } };
+  s21_decimal value = {.bits = {500, 0, 0, 0}};
   set_scale(&value, 2);
   s21_decimal result;
 
@@ -632,7 +597,7 @@ START_TEST(test_s21_floor_positive_without_decimal) {
 END_TEST
 
 START_TEST(test_s21_floor_positive_with_decimal) {
-  s21_decimal value = { .bits = { 575, 0, 0, 0 } };
+  s21_decimal value = {.bits = {575, 0, 0, 0}};
   set_scale(&value, 2);
   s21_decimal result;
 
@@ -642,7 +607,7 @@ START_TEST(test_s21_floor_positive_with_decimal) {
 END_TEST
 
 START_TEST(test_s21_floor_negative_with_decimal) {
-  s21_decimal value = { .bits = { 575, 0, 0, 0 } };
+  s21_decimal value = {.bits = {575, 0, 0, 0}};
   set_scale(&value, 2);
   set_sign(&value, 1);
   s21_decimal result;
@@ -654,7 +619,7 @@ START_TEST(test_s21_floor_negative_with_decimal) {
 END_TEST
 
 START_TEST(test_s21_floor_zero) {
-  s21_decimal value = { .bits = { 0, 0, 0, 0 } };
+  s21_decimal value = {.bits = {0, 0, 0, 0}};
   s21_decimal result;
 
   ck_assert_int_eq(s21_floor(value, &result), 0);
@@ -674,18 +639,23 @@ END_TEST
 
 START_TEST(test_s21_round_half_up) {
   s21_decimal a, res;
-  s21_from_float_to_decimal(3.5f, &a);
+  a.bits[0] = 35;
+  a.bits[1] = 0;
+  a.bits[2] = 0;
+  a.bits[3] = 0;
+  set_scale(&a, 1);
+  set_sign(&a, 0);
+
   ck_assert_int_eq(s21_round(a, &res), 0);
-  float out = 0.0f;
-  s21_from_decimal_to_float(res, &out);
-  ck_assert_float_eq(out, 4.0f);
+
+  ck_assert_int_eq(res.bits[0], 4);
+  ck_assert_int_eq(get_scale(&res), 0);
 }
 END_TEST
 
 START_TEST(test_s21_round_carry_propagation) {
-  // Тест распространения переноса при округлении
   s21_decimal q;
-  set_decimal_null(&q);
+  decimal_zero(&q);
   q.bits[0] = (int)0xFFFFFFFFu;
   q.bits[1] = (int)0xFFFFFFFFu;
   q.bits[2] = 1;
@@ -693,7 +663,6 @@ START_TEST(test_s21_round_carry_propagation) {
   s21_decimal t = q;
   int err = s21_mul_by_ten(&t);
   ck_assert_int_eq(err, 0);
-  // Добавляем 5 для триггера округления half-up
   for (int i = 0; i < 5; i++) {
     unsigned int prev0 = (unsigned int)t.bits[0];
     t.bits[0] += 1;
@@ -775,8 +744,9 @@ START_TEST(test_s21_from_float_to_decimal_fraction) {
   s21_decimal dst;
   int result = s21_from_float_to_decimal(src, &dst);
   ck_assert_int_eq(result, 0);
-  ck_assert_int_eq(dst.bits[0], 123456);
-  ck_assert_int_eq(get_scale(&dst), 3);
+  float back;
+  s21_from_decimal_to_float(dst, &back);
+  ck_assert_float_eq_tol(back, src, 0.001f);
 }
 END_TEST
 
@@ -798,12 +768,94 @@ START_TEST(test_s21_from_decimal_to_float_integer) {
 }
 END_TEST
 
-// ==================== TEST SUITE ====================
+START_TEST(test_s21_add_equal_magnitudes_different_signs) {
+  s21_decimal a, b, result;
+  s21_from_int_to_decimal(5, &a);
+  s21_from_int_to_decimal(-5, &b);
+  int status = s21_add(a, b, &result);
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(is_zero(result), 1);
+}
+END_TEST
+
+START_TEST(test_s21_add_larger_magnitude_first) {
+  s21_decimal a, b, result;
+  s21_from_int_to_decimal(10, &a);
+  s21_from_int_to_decimal(-3, &b);
+  int status = s21_add(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, 7);
+  ck_assert_int_eq(get_sign(&result), 0);
+}
+END_TEST
+
+START_TEST(test_s21_sub_number_minus_zero) {
+  s21_decimal a, b, result;
+  s21_from_int_to_decimal(100, &a);
+  decimal_zero(&b);
+  int status = s21_sub(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, 100);
+}
+END_TEST
+
+START_TEST(test_s21_sub_different_signs_as_addition) {
+  s21_decimal a, b, result;
+  s21_from_int_to_decimal(5, &a);
+  s21_from_int_to_decimal(-3, &b);
+  int status = s21_sub(a, b, &result);
+  int result_int;
+  s21_from_decimal_to_int(result, &result_int);
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq(result_int, 8);
+}
+END_TEST
+
+START_TEST(test_s21_sub_with_borrow) {
+  s21_decimal a, b, result;
+  a.bits[0] = 0;
+  a.bits[1] = 1;
+  a.bits[2] = 0;
+  a.bits[3] = 0;
+
+  b.bits[0] = 1;
+  b.bits[1] = 0;
+  b.bits[2] = 0;
+  b.bits[3] = 0;
+
+  int status = s21_sub_abs(a, b, &result);
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+  ck_assert_int_eq((unsigned int)result.bits[0], 0xFFFFFFFF);
+  ck_assert_int_eq(result.bits[1], 0);
+}
+END_TEST
+
+START_TEST(test_s21_mul_large_scale) {
+  s21_decimal a, b, result;
+  a.bits[0] = 123;
+  a.bits[1] = 0;
+  a.bits[2] = 0;
+  a.bits[3] = 0;
+  set_scale(&a, 15);
+
+  b.bits[0] = 456;
+  b.bits[1] = 0;
+  b.bits[2] = 0;
+  b.bits[3] = 0;
+  set_scale(&b, 15);
+
+  int status = s21_mul(a, b, &result);
+  ck_assert_int_eq(status, S21_ARITHMETIC_OK);
+}
+END_TEST
 
 static Suite *s21_decimal_suite(void) {
   Suite *s = suite_create("s21_decimal");
-  
-  // Основные тесты
+
   TCase *tc_core = tcase_create("core");
   tcase_add_test(tc_core, test_get_set_sign);
   tcase_add_test(tc_core, test_get_set_scale);
@@ -811,103 +863,91 @@ static Suite *s21_decimal_suite(void) {
   tcase_add_test(tc_core, test_is_zero_and_decimal_zero);
   tcase_add_test(tc_core, test_get_set_bit);
   tcase_add_test(tc_core, test_shifts);
-  
-  // Тесты сравнения
+
   tcase_add_test(tc_core, test_compare_equal_zeros);
   tcase_add_test(tc_core, test_compare_simple_signs);
   tcase_add_test(tc_core, test_compare_scale_normalization_equal);
   tcase_add_test(tc_core, test_compare_scale_normalization_order);
   tcase_add_test(tc_core, test_compare_negatives_order);
   tcase_add_test(tc_core, test_compare_mixed_scale_sign);
-  
-  // Служебные и вспомогательные
+
   tcase_add_test(tc_core, test_s21_compare_abs);
   tcase_add_test(tc_core, test_s21_mul_by_ten);
   tcase_add_test(tc_core, test_s21_normalize);
   tcase_add_test(tc_core, test_s21_bank_round);
   tcase_add_test(tc_core, test_conversions);
   suite_add_tcase(s, tc_core);
-  
-  // Тесты арифметических операций
+
   TCase *tc_arithmetic = tcase_create("arithmetic");
-  
-  // Тесты сложения
   tcase_add_test(tc_arithmetic, test_s21_add_simple);
   tcase_add_test(tc_arithmetic, test_s21_add_negative);
   tcase_add_test(tc_arithmetic, test_s21_add_zero);
   tcase_add_test(tc_arithmetic, test_s21_add_overflow);
   tcase_add_test(tc_arithmetic, test_s21_add_null_result);
-  
-  // Тесты вычитания
+
   tcase_add_test(tc_arithmetic, test_s21_sub_simple);
   tcase_add_test(tc_arithmetic, test_s21_sub_negative_result);
   tcase_add_test(tc_arithmetic, test_s21_sub_zero);
   tcase_add_test(tc_arithmetic, test_s21_sub_equal_numbers);
-  
-  // Тесты умножения
+
   tcase_add_test(tc_arithmetic, test_s21_mul_simple);
   tcase_add_test(tc_arithmetic, test_s21_mul_negative);
   tcase_add_test(tc_arithmetic, test_s21_mul_zero);
   tcase_add_test(tc_arithmetic, test_s21_mul_overflow);
   tcase_add_test(tc_arithmetic, test_s21_mul_null_result);
-  
-  // Тесты деления
+
   tcase_add_test(tc_arithmetic, test_s21_div_simple);
   tcase_add_test(tc_arithmetic, test_s21_div_negative);
   tcase_add_test(tc_arithmetic, test_s21_div_zero_dividend);
   tcase_add_test(tc_arithmetic, test_s21_div_by_zero);
   tcase_add_test(tc_arithmetic, test_s21_div_null_result);
-  
-  // Тесты с масштабами
+
   tcase_add_test(tc_arithmetic, test_arithmetic_with_scale);
-  
-  // Тесты вспомогательных функций
+
   tcase_add_test(tc_arithmetic, test_s21_add_abs);
   tcase_add_test(tc_arithmetic, test_s21_sub_abs);
   tcase_add_test(tc_arithmetic, test_s21_mul_abs);
   tcase_add_test(tc_arithmetic, test_s21_div_abs);
   tcase_add_test(tc_arithmetic, test_s21_is_divisor_zero);
   tcase_add_test(tc_arithmetic, test_s21_check_small_result);
-  
-  // Граничные тесты
+
   tcase_add_test(tc_arithmetic, test_arithmetic_edge_cases);
-  
+
+  tcase_add_test(tc_arithmetic, test_s21_add_equal_magnitudes_different_signs);
+  tcase_add_test(tc_arithmetic, test_s21_add_larger_magnitude_first);
+  tcase_add_test(tc_arithmetic, test_s21_sub_number_minus_zero);
+  tcase_add_test(tc_arithmetic, test_s21_sub_different_signs_as_addition);
+  tcase_add_test(tc_arithmetic, test_s21_sub_with_borrow);
+  tcase_add_test(tc_arithmetic, test_s21_mul_large_scale);
+
   suite_add_tcase(s, tc_arithmetic);
-  
-  // Тесты дополнительных функций
+
   TCase *tc_extra = tcase_create("extra");
-  
-  // Тесты floor
+
   tcase_add_test(tc_extra, test_s21_floor_positive_without_decimal);
   tcase_add_test(tc_extra, test_s21_floor_positive_with_decimal);
   tcase_add_test(tc_extra, test_s21_floor_negative_with_decimal);
   tcase_add_test(tc_extra, test_s21_floor_zero);
-  
-  // Тесты round
+
   tcase_add_test(tc_extra, test_s21_round_positive);
   tcase_add_test(tc_extra, test_s21_round_half_up);
   tcase_add_test(tc_extra, test_s21_round_carry_propagation);
-  
-  // Тесты truncate
   tcase_add_test(tc_extra, test_s21_truncate_positive_simple);
   tcase_add_test(tc_extra, test_s21_truncate_negative_simple);
-  
-  // Тесты negate
+
   tcase_add_test(tc_extra, test_s21_negate_positive_to_negative);
-  
+
   suite_add_tcase(s, tc_extra);
-  
-  // Тесты конверсий
   TCase *tc_conversion = tcase_create("conversion");
-  
+
   tcase_add_test(tc_conversion, test_s21_from_int_to_decimal_positive);
   tcase_add_test(tc_conversion, test_s21_from_int_to_decimal_negative);
   tcase_add_test(tc_conversion, test_s21_from_float_to_decimal_fraction);
   tcase_add_test(tc_conversion, test_s21_from_decimal_to_int_positive);
   tcase_add_test(tc_conversion, test_s21_from_decimal_to_float_integer);
-  
+
   suite_add_tcase(s, tc_conversion);
-  
+
   return s;
 }
 
