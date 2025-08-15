@@ -1,5 +1,6 @@
 #include "s21_decimal.h"
 
+
 static const unsigned int kSignMask = 0x80000000u;
 static const unsigned int kScaleMask = 0x00FF0000u;
 
@@ -151,40 +152,20 @@ int s21_mul_by_ten(s21_decimal *value) {
 }
 
 void s21_normalize(s21_decimal *value_1, s21_decimal *value_2) {
-  if (!value_1 || !value_2) return;
-
-  int s1 = get_scale(value_1);
-  int s2 = get_scale(value_2);
-  if (s1 == s2) return;
-
-  if (s1 < s2) {
-    int diff = s2 - s1;
-    int i = 0;
-    while (i < diff) {
-      s21_decimal tmp = *value_1;
-      if (s21_mul_by_ten(&tmp) != 0) {
-        diff = i;
-      } else {
-        *value_1 = tmp;
-        s1++;
-        i++;
-      }
-    }
-    set_scale(value_1, s1);
-  } else {
-    int diff = s1 - s2;
-    int i = 0;
-    while (i < diff) {
-      s21_decimal tmp = *value_2;
-      if (s21_mul_by_ten(&tmp) != 0) {
-        diff = i;
-      } else {
-        *value_2 = tmp;
-        s2++;
-        i++;
-      }
-    }
-    set_scale(value_2, s2);
+  if (value_1 == NULL || value_2 == NULL) return;
+  int scale1 = get_scale(value_1);
+  int scale2 = get_scale(value_2);
+  while (scale1 < scale2) {
+    s21_decimal tmp = *value_1;
+    if (s21_mul_by_ten(&tmp) != 0) break;
+    *value_1 = tmp;
+    set_scale(value_1, ++scale1);
+  }
+  while (scale2 < scale1) {
+    s21_decimal tmp = *value_2;
+    if (s21_mul_by_ten(&tmp) != 0) break;
+    *value_2 = tmp;
+    set_scale(value_2, ++scale2);
   }
 }
 
@@ -340,50 +321,41 @@ int s21_from_decimal_to_float(s21_decimal src, float *dst) {
   return result;
 }
 
+
 int s21_from_float_to_decimal(float src, s21_decimal *dst) {
   int status = 1;
   if (dst) {
-    decimal_zero(dst);
-
-    if (isnan(src) || isinf(src) ||
-        fabsf(src) > 79228162514264337593543950335.0f) {
+    set_decimal_null(dst);
+    long double x = src;
+    int sign = 0;
+    if (isnan(x) || isinf(x) || fabsl(x) > kMaxDecimal) {
       // overflow / invalid
-      return 1;
-    } else if (fabsf(src) > 0.0f && fabsf(src) < 1e-28f) {
+    } else if (fabsl(x) > 0.0L && fabsl(x) < 1e-28L) {
       // underflow to zero
-      decimal_zero(dst);
-      return 1;
-    } else if (src == 0.0f) {
-      decimal_zero(dst);
-      return 0;
+    } else {
+      if (x < 0.0L) {
+        sign = 1;
+        x = -x;
+      }
+      int scale = 0;
+      long double frac = x - floorl(x);
+      while (frac > 0.0L && scale < 7) {
+        x *= 10.0L;
+        scale++;
+        frac = x - floorl(x);
+      }
+      x = roundl(x);
+      unsigned long long lo = (unsigned long long)fmodl(x, 4294967296.0L);
+      unsigned long long mid = (unsigned long long)fmodl(x / 4294967296.0L, 4294967296.0L);
+      unsigned long long hi = (unsigned long long)floorl(x / (4294967296.0L * 4294967296.0L));
+      dst->bits[0] = (unsigned int)lo;
+      dst->bits[1] = (unsigned int)mid;
+      dst->bits[2] = (unsigned int)hi;
+      dst->bits[3] = 0;
+      set_scale(dst, scale);
+      set_sign(dst, sign);
+      status = 0;
     }
-
-    int sign = (src < 0.0f) ? 1 : 0;
-    float abs_src = fabsf(src);
-
-    // Преобразуем в целое число с правильным масштабом
-    int scale = 0;
-    long double value = abs_src;
-
-    // Умножаем на 10 пока не получим целое или не достигнем 7 цифр
-    while (scale < 7 && (value - floorl(value)) > 1e-9L) {
-      value *= 10.0L;
-      scale++;
-    }
-
-    // Округляем до ближайшего целого
-    value = roundl(value);
-
-    // Преобразуем в биты
-    unsigned long long mantissa = (unsigned long long)value;
-    dst->bits[0] = (unsigned int)(mantissa & 0xFFFFFFFF);
-    dst->bits[1] = (unsigned int)((mantissa >> 32) & 0xFFFFFFFF);
-    dst->bits[2] = 0;
-    dst->bits[3] = 0;
-
-    set_scale(dst, scale);
-    set_sign(dst, sign);
-    status = 0;
   }
   return status;
 }
@@ -476,6 +448,9 @@ static void floor_truncate(const s21_decimal *value, s21_decimal *result,
   set_sign(result, sign);
 }
 
+
+
+
 static unsigned int get_first_fraction_digit(const s21_decimal *value) {
   unsigned int digit = 0u;
   int scale = get_scale(value);
@@ -494,7 +469,7 @@ static unsigned int get_first_fraction_digit(const s21_decimal *value) {
 int s21_floor(s21_decimal value, s21_decimal *result) {
   int status = 1;
   if (result) {
-    decimal_zero(result);
+    set_decimal_null(result);
     int scale = get_scale(&value);
     if (scale > 0) {
       floor_truncate(&value, result, scale);
@@ -511,7 +486,7 @@ int s21_floor(s21_decimal value, s21_decimal *result) {
 int s21_round(s21_decimal value, s21_decimal *result) {
   int status = 1;
   if (result) {
-    decimal_zero(result);
+    set_decimal_null(result);
     int scale = get_scale(&value);
     int sign = get_sign(&value);
     if (scale > 0) {
@@ -532,10 +507,11 @@ int s21_round(s21_decimal value, s21_decimal *result) {
   return status;
 }
 
+
 int s21_truncate(s21_decimal value, s21_decimal *result) {
   int status = 1;
   if (result) {
-    decimal_zero(result);
+    set_decimal_null(result);
     int scale = get_scale(&value);
     int sign = get_sign(&value);
     s21_decimal tmp = value;
@@ -551,7 +527,7 @@ int s21_truncate(s21_decimal value, s21_decimal *result) {
 int s21_negate(s21_decimal value, s21_decimal *result) {
   int status = 1;
   if (result) {
-    decimal_zero(result);
+    set_decimal_null(result);
     *result = value;
     int sign = get_sign(&value);
     set_sign(result, !sign);
